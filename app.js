@@ -16,7 +16,7 @@ const since = (v) => { try { return !!tg?.isVersionAtLeast(v); } catch { return 
 // Слова, которых нет в приложении. Остальные лежат в texts.js.
 const EXTRA = {
   uz: {
-    other_lang: 'Рус', side_ask: 'Yoʻnalishni joylashuvim boʻyicha aniqlash', home_tag: 'uydan olib ketadi', in_chat: 'Joʻnash haqida Telegramda yozamiz',
+    other_lang: 'Рус', side_ask: 'Yoʻnalishni joylashuvim boʻyicha aniqlash', receipt: 'Toʻlov skrinini botga yuborish', home_tag: 'uydan olib ketadi', in_chat: 'Joʻnash haqida Telegramda yozamiz',
     wait_why: 'Haydovchi liniyaga chiqishi bilan bot sizga yozadi. Sahifani yopsangiz boʻladi.',
     phone_q: 'Telefon raqamingiz kerak', phone_why: 'Joʻnash oldidan haydovchi shu raqamga qoʻngʻiroq qiladi. Uni Telegram oʻzi yuboradi, yozish shart emas.',
     phone_send: 'Raqamni yuborish', phone_lost: 'Raqam yetib kelmadi. «Band qilish»ni yana bir bor bosing',
@@ -24,7 +24,7 @@ const EXTRA = {
     auth: 'Sahifani yopib, uni botdan qayta oching', server: 'Xatolik yuz berdi. Birozdan keyin urinib koʻring', no_location: 'Joylashuvingiz aniqlanmadi', num_copied: 'Raqamdan nusxa olindi',
   },
   ru: {
-    other_lang: 'Oʻzb', side_ask: 'Определить направление по моему месту', home_tag: 'забирает из дома', in_chat: 'О выезде напишем в Telegram',
+    other_lang: 'Oʻzb', side_ask: 'Определить направление по моему месту', receipt: 'Отправить скрин оплаты боту', home_tag: 'забирает из дома', in_chat: 'О выезде напишем в Telegram',
     wait_why: 'Как только водитель выйдет на линию, бот напишет вам. Страницу можно закрыть.',
     phone_q: 'Нужен ваш номер телефона', phone_why: 'По нему водитель позвонит вам перед выездом. Telegram отправит его сам, вводить не нужно.',
     phone_send: 'Отправить номер', phone_lost: 'Номер не дошёл. Нажмите «Забронировать» ещё раз',
@@ -298,7 +298,8 @@ function bookedCard(b) {
       h('b', null, `${b.seated ? t('toPay') : t(byCard ? 'transferNote' : 'cashNote')}: ${money(b.total)}`),
       byCard && !b.card && !b.seated && h('p.soft', null, t('cardLater')),
       byCard && b.card && [h('small.soft', null, t('driverCard')), h('button.number', { type: 'button', onclick: () => copy(b.card, t('copied')) }, b.card.replace(/(\d{4})(?=\d)/g, '$1 '), icon('copy', 18))],
-      b.paid || b.claimed ? h('b.gold', null, b.paid ? `✓ ${t('paidOk')}` : t('claimWait'))
+      b.paid || b.claimed ? [h('b.gold', null, b.paid ? `✓ ${t('paidOk')}` : t('claimWait')),
+        byCard && !b.paid && h('button.small.ondark', { type: 'button', onclick: () => openChat(`https://t.me/${BOT}`) }, icon('share', 16), t('receipt'))]
         : b.seated && button('plain.ondark', t('iPaid'), work(async () => { await rpc('claim_paid', { p_booking: b.id }); buzz('success'); await refresh(); }))),
     b.phone && [h('a.btn.main', { href: `tel:+${b.phone.replace(/\D/g, '')}` }, icon('phone'), `${t('call')}: ${name}`),
       h('button.small.ondark', { type: 'button', onclick: () => copy(b.phone, t('num_copied')) }, phoneText(b.phone), icon('copy', 15))],
