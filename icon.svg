@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 200 200"><clipPath id="r"><rect width="200" height="200" rx="44"/></clipPath><g clip-path="url(#r)">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFC93C"/>
+      <stop offset="0.65" stop-color="#FF9A3C"/>
+      <stop offset="1" stop-color="#FF6B4A"/>
+    </linearGradient>
+    <linearGradient id="glassA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <linearGradient id="glassB" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2DD4BF"/>
+      <stop offset="1" stop-color="#0F766E"/>
+    </linearGradient>
+    <linearGradient id="glassC" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#60A5FA"/>
+      <stop offset="1" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="dome" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#0891B2"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3A3F48"/>
+      <stop offset="1" stop-color="#1B1E23"/>
+    </linearGradient>
+  </defs>
+  <rect width="200" height="200" fill="url(#sky)"/>
+  <circle cx="148" cy="96" r="22" fill="#FFE29A" opacity="0.75"/>
+  <!-- телебашня (вдали) -->
+  <g fill="#7A3E5C" opacity="0.85">
+    <rect x="85.6" y="12" width="1.8" height="18"/>
+    <rect x="84.5" y="28" width="4" height="70"/>
+    <ellipse cx="86.5" cy="46" rx="7.5" ry="3"/>
+    <ellipse cx="86.5" cy="56" rx="5" ry="2"/>
+    <path d="M84.5 96 L78 120 L81 120 L86.5 102 L92 120 L95 120 L88.5 96 Z"/>
+  </g>
+  <!-- Минор: купол и минарет -->
+  <rect x="38" y="102" width="30" height="18" fill="#F6F1E7"/>
+  <rect x="41" y="108" width="4" height="8" rx="2" fill="#0891B2"/>
+  <rect x="51" y="108" width="4" height="8" rx="2" fill="#0891B2"/>
+  <rect x="61" y="108" width="4" height="8" rx="2" fill="#0891B2"/>
+  <path d="M39 102 A 14 14 0 0 1 67 102 Z" fill="url(#dome)"/>
+  <rect x="52.3" y="82" width="1.4" height="6" fill="#F2B705"/>
+  <circle cx="53" cy="81" r="1.6" fill="#F2B705"/>
+  <rect x="71" y="72" width="5" height="48" fill="#F6F1E7"/>
+  <path d="M70 74 L73.5 64 L77 74 Z" fill="url(#dome)"/>
+  <rect x="70" y="80" width="7" height="2" fill="#0891B2"/>
+  <!-- Ташкент-Сити: Nest One -->
+  <path d="M100 120 L100 36 L109 16 L118 36 L118 120 Z" fill="url(#glassA)"/>
+  <rect x="108.4" y="8" width="1.2" height="10" fill="#1E3A8A"/>
+  <g stroke="#BFDBFE" stroke-width="0.6" opacity="0.55">
+    <line x1="100" y1="44" x2="118" y2="44"/><line x1="100" y1="52" x2="118" y2="52"/>
+    <line x1="100" y1="60" x2="118" y2="60"/><line x1="100" y1="68" x2="118" y2="68"/>
+    <line x1="100" y1="76" x2="118" y2="76"/><line x1="100" y1="84" x2="118" y2="84"/>
+    <line x1="100" y1="92" x2="118" y2="92"/><line x1="100" y1="100" x2="118" y2="100"/>
+    <line x1="100" y1="108" x2="118" y2="108"/>
+  </g>
+  <path d="M109 16 L109 120" stroke="#93C5FD" stroke-width="0.8" opacity="0.6"/>
+  <!-- вторая башня -->
+  <path d="M122 120 L122 52 L140 44 L140 120 Z" fill="url(#glassB)"/>
+  <g stroke="#CCFBF1" stroke-width="0.6" opacity="0.5">
+    <line x1="122" y1="60" x2="140" y2="60"/><line x1="122" y1="68" x2="140" y2="68"/>
+    <line x1="122" y1="76" x2="140" y2="76"/><line x1="122" y1="84" x2="140" y2="84"/>
+    <line x1="122" y1="92" x2="140" y2="92"/><line x1="122" y1="100" x2="140" y2="100"/>
+    <line x1="122" y1="108" x2="140" y2="108"/>
+  </g>
+  <!-- третья -->
+  <rect x="143" y="72" width="20" height="48" rx="2" fill="url(#glassC)"/>
+  <g stroke="#DBEAFE" stroke-width="0.6" opacity="0.5">
+    <line x1="143" y1="80" x2="163" y2="80"/><line x1="143" y1="88" x2="163" y2="88"/>
+    <line x1="143" y1="96" x2="163" y2="96"/><line x1="143" y1="104" x2="163" y2="104"/>
+    <line x1="143" y1="112" x2="163" y2="112"/>
+  </g>
+  <rect x="26" y="112" width="10" height="8" rx="1" fill="#0F766E"/>
+  <rect x="165" y="104" width="12" height="16" rx="1" fill="#1E3A8A"/>
+  <!-- земля и дорога -->
+  <rect x="0" y="120" width="200" height="80" fill="#1F6B4A"/>
+  <path d="M94 120 L106 120 L168 200 L32 200 Z" fill="url(#road)"/>
+  <path d="M100 124 L100 130 M100 138 L100 148" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- такси -->
+  <g>
+    <rect x="93" y="141" width="14" height="5" rx="1" fill="#17191C"/>
+    <rect x="94" y="142" width="3" height="3" fill="#FFFFFF"/><rect x="100" y="142" width="3" height="3" fill="#FFFFFF"/>
+    <rect x="97" y="142" width="3" height="3" fill="#17191C"/><rect x="103" y="142" width="3" height="3" fill="#17191C"/>
+    <path d="M78 164 L84 148 Q86 146 89 146 L111 146 Q114 146 116 148 L122 164 Z" fill="#FFC21A"/>
+    <path d="M84 162 L88.5 150 L111.5 150 L116 162 Z" fill="#1E2B3C"/>
+    <path d="M88 152 L96 152 L91 160 L86 160 Z" fill="#FFFFFF" opacity="0.25"/>
+    <rect x="70" y="162" width="60" height="22" rx="7" fill="#FFC21A"/>
+    <rect x="66" y="160" width="8" height="5" rx="2" fill="#FFC21A"/>
+    <rect x="126" y="160" width="8" height="5" rx="2" fill="#FFC21A"/>
+    <circle cx="80" cy="172" r="4.5" fill="#FFF7D6"/>
+    <circle cx="120" cy="172" r="4.5" fill="#FFF7D6"/>
+    <rect x="89" y="169" width="22" height="7" rx="2" fill="#17191C"/>
+    <rect x="70" y="181" width="60" height="4" fill="#E0A800"/>
+    <rect x="72" y="184" width="12" height="9" rx="2.5" fill="#17191C"/>
+    <rect x="116" y="184" width="12" height="9" rx="2.5" fill="#17191C"/>
+  </g>
+</g></svg>
