@@ -16,7 +16,7 @@ const since = (v) => { try { return !!tg?.isVersionAtLeast(v); } catch { return 
 // Слова, которых нет в приложении. Остальные лежат в texts.js.
 const EXTRA = {
   uz: {
-    other_lang: 'Рус', home_tag: 'uydan olib ketadi', in_chat: 'Joʻnash haqida Telegramda yozamiz',
+    other_lang: 'Рус', side_ask: 'Yoʻnalishni joylashuvim boʻyicha aniqlash', home_tag: 'uydan olib ketadi', in_chat: 'Joʻnash haqida Telegramda yozamiz',
     wait_why: 'Haydovchi liniyaga chiqishi bilan bot sizga yozadi. Sahifani yopsangiz boʻladi.',
     phone_q: 'Telefon raqamingiz kerak', phone_why: 'Joʻnash oldidan haydovchi shu raqamga qoʻngʻiroq qiladi. Uni Telegram oʻzi yuboradi, yozish shart emas.',
     phone_send: 'Raqamni yuborish', phone_lost: 'Raqam yetib kelmadi. «Band qilish»ni yana bir bor bosing',
@@ -24,7 +24,7 @@ const EXTRA = {
     auth: 'Sahifani yopib, uni botdan qayta oching', server: 'Xatolik yuz berdi. Birozdan keyin urinib koʻring', no_location: 'Joylashuvingiz aniqlanmadi', num_copied: 'Raqamdan nusxa olindi',
   },
   ru: {
-    other_lang: 'Oʻzb', home_tag: 'забирает из дома', in_chat: 'О выезде напишем в Telegram',
+    other_lang: 'Oʻzb', side_ask: 'Определить направление по моему месту', home_tag: 'забирает из дома', in_chat: 'О выезде напишем в Telegram',
     wait_why: 'Как только водитель выйдет на линию, бот напишет вам. Страницу можно закрыть.',
     phone_q: 'Нужен ваш номер телефона', phone_why: 'По нему водитель позвонит вам перед выездом. Telegram отправит его сам, вводить не нужно.',
     phone_send: 'Отправить номер', phone_lost: 'Номер не дошёл. Нажмите «Забронировать» ещё раз',
@@ -34,8 +34,9 @@ const EXTRA = {
 };
 const S = {
   lang: who?.language_code === 'ru' ? 'ru' : 'uz',
-  me: null, conf: null, rev: true, trips: null, mine: [], waits: {}, error: '', more: false, draft: null, geo: null,
+  me: null, conf: null, rev: true, trips: null, mine: [], waits: {}, error: '', more: false, draft: null, geo: null, side: null,
 };
+const MAX_KM = 80; // дальше обоих пятаков направление не угадываем
 const uz = () => S.lang === 'uz';
 const t = (k) => window.TEXTS[S.lang][k] ?? EXTRA[S.lang][k] ?? k;
 const errText = (code) => window.TEXTS[S.lang].errors[code] ?? EXTRA[S.lang][code] ?? EXTRA[S.lang].server;
@@ -267,12 +268,13 @@ function listView() {
     S.error && h('div.card.warn', { role: 'alert' }, h('p', null, S.error), button('plain', t('retry'), work(() => begin()))),
     S.mine.map(bookedCard),
     S.mine.length > 0 && !S.more && button('link', t('findMore'), () => { S.more = true; paint(); }),
+    search && !S.error && sideNote(),
     search && !S.error && !S.trips && [1, 2, 3].map(() => h('div.card.ghost')),
     search && S.trips && [h('h2', null, t('driversNearby')), list.length > 0 && legend(), list.map(tripRow), waitCard()],
     S.me && h('div.foot', null, h('button.small', { type: 'button', onclick: () => openChat(`https://t.me/${BOT}?start=help`) }, t('help'))),
   ];
 }
-const swapSide = () => { S.rev = !S.rev; S.trips = null; paint(); refresh(); };
+const swapSide = () => { S.side = null; S.rev = !S.rev; S.trips = null; paint(); refresh(); };
 const swapLang = () => { S.lang = uz() ? 'ru' : 'uz'; document.documentElement.lang = S.lang; S.error = ''; paint(); if (S.me) { S.me.lang = S.lang; rpc('set_profile', { p_lang: S.lang }).catch(() => {}); } };
 
 // ---------------------------------------------------------------- моя поездка
@@ -368,7 +370,11 @@ function homeCard() {
   }
   return h('div.card', null, h('b', null, title), h('p.muted', null, text), g.state === 'wait' ? h('div.progress') : h('button.small', { type: 'button', onclick: () => measure(true) }, icon('target', 18), t('recount')));
 }
-function locate() {
+const kmTo = (g, lat, lon) => {
+  const rad = (v) => v * Math.PI / 180;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(Math.sin(rad(lat - g.lat) / 2) ** 2 + Math.cos(rad(g.lat)) * Math.cos(rad(lat)) * Math.sin(rad(lon - g.lon) / 2) ** 2)));
+};
+function locate(quiet) {
   const browser = () => new Promise((done) => {
     if (!navigator.geolocation) return done({ state: 'failed' });
     navigator.geolocation.getCurrentPosition((p) => done({ lat: p.coords.latitude, lon: p.coords.longitude, off: p.coords.accuracy }),
@@ -377,7 +383,7 @@ function locate() {
   const lm = since('8.0') && tg.LocationManager;
   if (!lm) return browser();
   return new Promise((done) => {
-    const go = () => (!lm.isLocationAvailable ? browser().then(done) : lm.getLocation((p) => done(p ? { lat: p.latitude, lon: p.longitude, off: p.horizontal_accuracy } : { state: 'denied' })));
+    const go = () => (!lm.isLocationAvailable ? (quiet ? done({ state: 'failed' }) : browser().then(done)) : lm.getLocation((p) => done(p ? { lat: p.latitude, lon: p.longitude, off: p.horizontal_accuracy } : { state: 'denied' })));
     lm.isInited ? go() : lm.init(go);
   });
 }
@@ -386,11 +392,33 @@ async function measure(byTap) {
   if (byTap && S.geo?.state === 'denied' && lm && lm.isAccessRequested && !lm.isAccessGranted) { lm.openSettings(); }
   S.geo = { state: 'wait' }; paint();
   const g = await locate();
-  const rad = (v) => v * Math.PI / 180, c = S.conf;
+  const c = S.conf;
   // «Примерная» геолокация ошибается на километры: сумму по ней не считаем.
-  S.geo = g.lat == null ? g : g.off > 200 ? { state: 'rough' } : { ...g, km: 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(Math.sin(rad(c.stop_lat - g.lat) / 2) ** 2 + Math.cos(rad(g.lat)) * Math.cos(rad(c.stop_lat)) * Math.sin(rad(c.stop_lon - g.lon) / 2) ** 2))) };
+  S.geo = g.lat == null ? g : g.off > 200 ? { state: 'rough' } : { ...g, km: kmTo(g, c.stop_lat, c.stop_lon) };
   paint();
 }
+
+// Направление по месту: едет от того пятака, к которому ближе. Разрешение Telegram спросит
+// один раз. Старый Telegram спрашивал бы каждый раз, там определяем только по нажатию.
+async function findSide(byTap) {
+  const lm = since('8.0') && tg.LocationManager;
+  if (!lm && !byTap) { S.side = 'ask'; paint(false); return; }
+  if (byTap && S.side === 'denied' && lm && lm.isAccessRequested && !lm.isAccessGranted) lm.openSettings();
+  S.side = 'wait'; paint(false);
+  const g = await Promise.race([locate(!byTap), new Promise((done) => setTimeout(() => done({ state: 'failed' }), 25000))]);
+  // Пока искали, человек мог выбрать направление или машину сам.
+  if (S.side !== 'wait') return;
+  if (S.draft) { S.side = null; return; }
+  if (g.lat == null) { S.side = g.state; paint(false); return; }
+  const a = kmTo(g, S.conf.city_lat, S.conf.city_lon), b = kmTo(g, S.conf.stop_lat, S.conf.stop_lon);
+  S.side = Math.min(a, b) > MAX_KM ? 'far' : 'ok';
+  if (S.side === 'far' || S.rev === b < a) { paint(false); return; }
+  S.rev = b < a; S.trips = null; paint(); await refresh();
+}
+const SIDE = { wait: 'geoSearching', ok: 'geoOk', far: 'geoFar', denied: 'geoDenied', failed: 'geoFailed', ask: 'side_ask' };
+const sideNote = () => S.side && (['wait', 'ok', 'far'].includes(S.side)
+  ? h('p.where', null, icon('target', 16), t(SIDE[S.side]))
+  : h('button.small', { type: 'button', onclick: () => findSide(true) }, icon('target', 18), t(SIDE[S.side])));
 
 // Без разрешения бот не сможет написать о выезде. Тем, кто его уже запускал, вопрос не покажется.
 const canWrite = () => new Promise((done) => {
@@ -454,7 +482,7 @@ async function book(swap) {
 let shown = '', busy = false;
 function paint(force = true) {
   if (S.draft && !force) return; // пока человек выбирает, экран под рукой не меняем
-  const key = S.draft ? '' : JSON.stringify([S.trips, S.mine, S.waits, S.error, S.lang, S.rev, S.more, Math.floor(Date.now() / MIN)]);
+  const key = S.draft ? '' : JSON.stringify([S.trips, S.mine, S.waits, S.error, S.lang, S.rev, S.side, S.more, Math.floor(Date.now() / MIN)]);
   if (!force && key === shown) return;
   shown = key;
   app.replaceChildren(...(S.draft ? tripView() : listView()).flat(Infinity).filter(Boolean));
@@ -467,10 +495,11 @@ const work = (job) => async () => {
   busy = true; document.body.classList.add('busy');
   try { await job(); } catch (e) { if (!e.code) console.error(e); oops(e); } finally { busy = false; document.body.classList.remove('busy'); }
 };
+let hint = false;
 async function begin(again = true) {
   S.error = '';
   try {
-    const [, conf] = await Promise.all([loadMe(), call('GET', '/rest/v1/settings?select=home_per_km,home_max_km,stop_lat,stop_lon')]);
+    const [, conf] = await Promise.all([loadMe(), call('GET', '/rest/v1/settings?select=home_per_km,home_max_km,stop_lat,stop_lon,city_lat,city_lon')]);
     S.conf = conf[0];
     S.lang = S.me.lang; document.documentElement.lang = S.lang;
   } catch (e) {
@@ -479,6 +508,7 @@ async function begin(again = true) {
     S.error = errText(e.code); paint(); return;
   }
   await refresh();
+  if (!hint && !S.error && !S.mine.length && !S.side) { hint = true; findSide(false); }
 }
 
 if (!who) {
@@ -494,8 +524,9 @@ try {
   if (since('7.10')) tg.setBottomBarColor('#F4F2EC');
 } catch { /* старый Telegram: обойдёмся без украшений */ }
 // Откуда едет: s — из Солдатского, t — из Тошкента. Приходит из сообщения бота или с QR-кода
-// на пятаке. Без подсказки утром предлагаем в Тошкент, после обеда обратно.
+// на пятаке. Без подсказки определяем по месту, а пока ищем: утром в Тошкент, после обеда обратно.
 const from = new URLSearchParams(location.search).get('side') || start.get('start_param');
+hint = from === 's' || from === 't'; // направление уже известно, место не спрашиваем
 S.rev = from === 's' ? true : from === 't' ? false : new Date(Date.now() + TZ).getUTCHours() < 13;
 paint(); begin();
 setInterval(() => { if (document.visibilityState === 'visible' && S.me && !S.draft && !busy) refresh(); }, 15000);

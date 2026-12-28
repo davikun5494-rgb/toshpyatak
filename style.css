@@ -57,6 +57,7 @@ header { display: flex; align-items: center; gap: 10px; }
 .btn:disabled { background: #e3e1db; color: #8c8f94; cursor: default; }
 .btn:active, .row:active, .route:active { opacity: .75; }
 .small { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; font-weight: 700; font-size: 14px; align-self: flex-start; }
+.where { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .foot { text-align: center; }
 .foot .small { color: var(--muted); padding: 0 16px; }
 
