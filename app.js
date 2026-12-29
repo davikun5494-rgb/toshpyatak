@@ -126,15 +126,17 @@ async function call(method, path, body, again = true) {
 const rpc = (name, args = {}) => call('POST', `/rest/v1/rpc/${name}`, args);
 
 async function loadMe() {
-  const [p, d] = await Promise.all([call('GET', '/rest/v1/profiles?select=name,phone,gender,lang,bot_off'), call('GET', '/rest/v1/drivers?select=number')]);
+  const [p, d] = await Promise.all([call('GET', '/rest/v1/profiles?select=name,phone,gender,lang,bot_off,banned,pause_until'), call('GET', '/rest/v1/drivers?select=number')]);
   if (!p?.length) throw new Fail('auth');
   S.me = { ...p[0], number: d?.[0]?.number ?? null };
 }
+// Брони закрыты: решил владелец или три неявки за месяц.
+const stopText = () => (S.me?.banned ? t('stopBanned') : Date.parse(S.me?.pause_until) > Date.now() ? `${t('stopPaused')} ${whenText(Date.parse(S.me.pause_until))}.` : '');
 
 async function refresh() {
   const side = S.rev;
   try {
-    if (S.me?.bot_off) await loadMe(); // открыл бота снова — предупреждение пропадёт
+    if (S.me?.bot_off || stopText()) await loadMe(); // открыл бота или владелец разрешил — предупреждение пропадёт
     const [trips, all, waits] = await Promise.all([rpc('list_trips', { p_reversed: side }), rpc('my_bookings'), rpc('wait_info')]);
     if (side !== S.rev) return; // пока грузили, направление поменяли
     S.trips = trips.map((d) => ({ ...d, reversed: side }));
@@ -296,6 +298,7 @@ function listView() {
       search ? h('button.route', { type: 'button', onclick: swapSide, title: t('swap') }, h('b', null, route(S.rev)), h('span.round', null, icon('swap'))) : h('h1.grow', null, t('myBooking')),
       h('button.lang', { type: 'button', onclick: swapLang }, t('other_lang'))),
     S.error && h('div.card.warn', { role: 'alert' }, h('p', null, S.error), button('plain', t('retry'), work(() => begin()))),
+    stopText() && h('div.card.warn', { role: 'alert' }, h('p', null, `${stopText()} ${t('stopWhy')}`), button('plain', t('stopWrite'), () => openChat(`https://t.me/${BOT}?start=help`))),
     S.me?.bot_off && h('div.card.warn', { role: 'alert' }, h('p', null, t('botOff')), button('plain', t('botOffOpen'), () => openChat(`https://t.me/${BOT}?start=on`))),
     S.mine.map(bookedCard),
     S.mine.length > 0 && !S.more && button('link', t('findMore'), () => { S.more = true; paint(); }),
@@ -334,7 +337,7 @@ function bookedCard(b) {
       b.paid || b.claimed ? [h('b.gold', null, b.paid ? `✓ ${t('paidOk')}` : t('claimWait')),
         byCard && !b.paid && h('button.small.ondark', { type: 'button', onclick: () => openChat(`https://t.me/${BOT}`) }, icon('share', 16), t('receipt'))]
         : b.seated && button('plain.ondark', t('iPaid'), work(async () => { await rpc('claim_paid', { p_booking: b.id }); buzz('success'); await refresh(); }))),
-    b.phone && [h('a.btn.main', { href: `tel:+${b.phone.replace(/\D/g, '')}` }, icon('phone'), `${t('call')}: ${name}`),
+    b.phone && [h('a.btn.main', { href: `tel:+${b.phone.replace(/\D/g, '')}`, onclick: () => rpc('call_mark', { p_booking: b.id }).catch(() => {}) }, icon('phone'), `${t('call')}: ${name}`),
       h('button.small.ondark', { type: 'button', onclick: () => copy(b.phone, t('num_copied')) }, phoneText(b.phone), icon('copy', 15))],
     !b.debt && h('button.small.ondark', { type: 'button', onclick: () => openChat(`https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${BOT}`)}&text=${encodeURIComponent(text)}`) }, icon('share', 17), t('share')),
     // Водитель уже едет к дому: отменять поздно, можно позвонить.
@@ -506,6 +509,7 @@ async function book(swap) {
     // Уже есть бронь в эту сторону: пересесть можно одной кнопкой.
     if (e.code === 'one_booking' && !swap) { if (await sure(t('switchQ'), t('switchYes'))) await book(true); return; }
     // Пока выбирал, машина уехала или заполнилась: показываем свежий список.
+    if (['paused', 'banned'].includes(e.code)) { await loadMe(); closeTrip(); }
     if (['no_trip', 'no_seats', 'trip_started', 'driver_busy', 'home_off', 'home_late'].includes(e.code)) { closeTrip(); refresh(); }
     throw e;
   }
@@ -520,7 +524,7 @@ async function book(swap) {
 let shown = '', busy = false;
 function paint(force = true) {
   if (S.draft && !force) return; // пока человек выбирает, экран под рукой не меняем
-  const key = S.draft ? '' : JSON.stringify([S.trips, S.mine, S.waits, S.error, S.lang, S.rev, S.side, S.more, S.me?.bot_off, Math.floor(Date.now() / MIN)]);
+  const key = S.draft ? '' : JSON.stringify([S.trips, S.mine, S.waits, S.error, S.lang, S.rev, S.side, S.more, S.me?.bot_off, stopText(), Math.floor(Date.now() / MIN)]);
   if (!force && key === shown) return;
   shown = key;
   app.replaceChildren(...(S.draft ? tripView() : listView()).flat(Infinity).filter(Boolean));

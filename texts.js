@@ -111,6 +111,10 @@ window.TEXTS = {
   "botOff": "Telegramda botimizni yopib qoʻygansiz, shuning uchun bandlar va joʻnash haqida yoza olmaymiz.",
   "botOffOpen": "Botni ochish",
   "receipt": "Toʻlov skrinini botga yuborish",
+  "stopPaused": "Bir oyda uch marta mashinaga kelmadingiz. Band qilish yopiq, muddati:",
+  "stopBanned": "Siz uchun band qilish yopilgan.",
+  "stopWhy": "Bu xato boʻlsa, bizga yozing.",
+  "stopWrite": "Yozish",
   "errors": {
    "network": "Server bilan aloqa yoʻq. Internetni tekshiring",
    "driver_busy": "Bu haydovchi hozir yoʻlovchi ola olmaydi. Boshqa mashinani tanlang",
@@ -129,7 +133,9 @@ window.TEXTS = {
    "one_booking": "Bu tomonga bandingiz bor",
    "home_off": "Bu haydovchi hozir uydan olib ketmaydi",
    "home_late": "Uydan olib ketishni joʻnashdan kamida 30 daqiqa oldin buyurtma qilish mumkin",
-   "bad_phone": "Telefon raqamini tekshiring"
+   "bad_phone": "Telefon raqamini tekshiring",
+   "paused": "Uch marta mashinaga kelmadingiz, band qilish bir haftaga yopilgan",
+   "banned": "Siz uchun band qilish yopilgan. «Yordam» orqali bizga yozing"
   },
   "colors": {
    "white": "oq",
@@ -252,6 +258,10 @@ window.TEXTS = {
   "botOff": "Вы закрыли нашего бота в Telegram, поэтому мы не можем написать о бронях и выезде.",
   "botOffOpen": "Открыть бота",
   "receipt": "Отправить скрин оплаты боту",
+  "stopPaused": "За месяц вы три раза не пришли к машине. Брони закрыты до",
+  "stopBanned": "Брони для вас закрыты.",
+  "stopWhy": "Если это ошибка, напишите нам.",
+  "stopWrite": "Написать",
   "errors": {
    "network": "Нет связи с сервером. Проверьте интернет",
    "driver_busy": "Этот водитель сейчас не может взять пассажира. Выберите другую машину",
@@ -270,7 +280,9 @@ window.TEXTS = {
    "one_booking": "У вас уже есть бронь в эту сторону",
    "home_off": "Этот водитель сейчас не забирает из дома",
    "home_late": "Из дома можно заказать не позже чем за 30 минут до выезда",
-   "bad_phone": "Проверьте номер телефона"
+   "bad_phone": "Проверьте номер телефона",
+   "paused": "Вы три раза не пришли к машине, брони закрыты на неделю",
+   "banned": "Брони для вас закрыты. Напишите нам через «Помощь»"
   },
   "colors": {
    "white": "белый",
