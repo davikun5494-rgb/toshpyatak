@@ -16,7 +16,7 @@ const since = (v) => { try { return !!tg?.isVersionAtLeast(v); } catch { return 
 // Слова, которых нет в приложении. Остальные лежат в texts.js.
 const EXTRA = {
   uz: {
-    other_lang: 'Рус', side_ask: 'Yoʻnalishni joylashuvim boʻyicha aniqlash', receipt: 'Toʻlov skrinini botga yuborish', home_tag: 'uydan olib ketadi', in_chat: 'Joʻnash haqida Telegramda yozamiz',
+    other_lang: 'Рус', side_ask: 'Yoʻnalishni joylashuvim boʻyicha aniqlash', where_car: 'Mashina qayerda', receipt: 'Toʻlov skrinini botga yuborish', home_tag: 'uydan olib ketadi', in_chat: 'Joʻnash haqida Telegramda yozamiz',
     wait_why: 'Haydovchi liniyaga chiqishi bilan bot sizga yozadi. Sahifani yopsangiz boʻladi.',
     phone_q: 'Telefon raqamingiz kerak', phone_why: 'Joʻnash oldidan haydovchi shu raqamga qoʻngʻiroq qiladi. Uni Telegram oʻzi yuboradi, yozish shart emas.',
     phone_send: 'Raqamni yuborish', phone_lost: 'Raqam yetib kelmadi. «Band qilish»ni yana bir bor bosing',
@@ -24,7 +24,7 @@ const EXTRA = {
     auth: 'Sahifani yopib, uni botdan qayta oching', server: 'Xatolik yuz berdi. Birozdan keyin urinib koʻring', no_location: 'Joylashuvingiz aniqlanmadi', num_copied: 'Raqamdan nusxa olindi',
   },
   ru: {
-    other_lang: 'Oʻzb', side_ask: 'Определить направление по моему месту', receipt: 'Отправить скрин оплаты боту', home_tag: 'забирает из дома', in_chat: 'О выезде напишем в Telegram',
+    other_lang: 'Oʻzb', side_ask: 'Определить направление по моему месту', where_car: 'Где машина', receipt: 'Отправить скрин оплаты боту', home_tag: 'забирает из дома', in_chat: 'О выезде напишем в Telegram',
     wait_why: 'Как только водитель выйдет на линию, бот напишет вам. Страницу можно закрыть.',
     phone_q: 'Нужен ваш номер телефона', phone_why: 'По нему водитель позвонит вам перед выездом. Telegram отправит его сам, вводить не нужно.',
     phone_send: 'Отправить номер', phone_lost: 'Номер не дошёл. Нажмите «Забронировать» ещё раз',
@@ -225,6 +225,7 @@ async function copy(text, note) {
   }
   toast(note);
 }
+const openMap = (lat, lon) => { const url = `https://yandex.uz/maps/?pt=${lon},${lat}&z=16&l=map`; try { tg.openLink(url); } catch { window.open(url, '_blank', 'noopener'); } };
 const openChat = (url) => { try { tg.openTelegramLink(url); } catch { location.href = url; } };
 
 // ---------------------------------------------------------------- список машин
@@ -288,6 +289,8 @@ function bookedCard(b) {
   return h('section.card.dark', null,
     h('div.line', null, h('span.badge', null, icon(b.debt ? 'alert' : on ? 'car' : 'check', 18)), h('h2', null, title)),
     b.car_km != null && !b.arrived && h('b.far', null, carFar(Number(b.car_km), b.from_home)),
+    // Точка на карте на эту минуту. Сама она не движется, за новой нажимают ещё раз.
+    b.car_lat != null && !b.arrived && h('button.small.ondark', { type: 'button', onclick: () => openMap(b.car_lat, b.car_lon) }, icon('target', 18), t('where_car')),
     b.debt && h('p.soft', null, t('debtWhy')),
     h('b.gold', null, `${when} · ${route(b.reversed)}`),
     b.loading && h('p', null, `${free(b.free, b.trip_seats)}. ${t(b.from_home ? 'bookedLoadingHome' : 'bookedLoading')}`),
