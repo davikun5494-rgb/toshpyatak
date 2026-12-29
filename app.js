@@ -16,7 +16,7 @@ const since = (v) => { try { return !!tg?.isVersionAtLeast(v); } catch { return 
 // Слова, которых нет в приложении. Остальные лежат в texts.js.
 const EXTRA = {
   uz: {
-    other_lang: 'Рус', side_ask: 'Yoʻnalishni joylashuvim boʻyicha aniqlash', where_car: 'Mashina qayerda', receipt: 'Toʻlov skrinini botga yuborish', home_tag: 'uydan olib ketadi', in_chat: 'Joʻnash haqida Telegramda yozamiz',
+    other_lang: 'Рус', side_ask: 'Yoʻnalishni joylashuvim boʻyicha aniqlash', where_car: 'Mashina qayerda', home_tag: 'uydan olib ketadi', in_chat: 'Joʻnash haqida Telegramda yozamiz',
     wait_why: 'Haydovchi liniyaga chiqishi bilan bot sizga yozadi. Sahifani yopsangiz boʻladi.',
     phone_q: 'Telefon raqamingiz kerak', phone_why: 'Joʻnash oldidan haydovchi shu raqamga qoʻngʻiroq qiladi. Uni Telegram oʻzi yuboradi, yozish shart emas.',
     phone_send: 'Raqamni yuborish', phone_lost: 'Raqam yetib kelmadi. «Band qilish»ni yana bir bor bosing',
@@ -24,7 +24,7 @@ const EXTRA = {
     auth: 'Sahifani yopib, uni botdan qayta oching', server: 'Xatolik yuz berdi. Birozdan keyin urinib koʻring', no_location: 'Joylashuvingiz aniqlanmadi', num_copied: 'Raqamdan nusxa olindi',
   },
   ru: {
-    other_lang: 'Oʻzb', side_ask: 'Определить направление по моему месту', where_car: 'Где машина', receipt: 'Отправить скрин оплаты боту', home_tag: 'забирает из дома', in_chat: 'О выезде напишем в Telegram',
+    other_lang: 'Oʻzb', side_ask: 'Определить направление по моему месту', where_car: 'Где машина', home_tag: 'забирает из дома', in_chat: 'О выезде напишем в Telegram',
     wait_why: 'Как только водитель выйдет на линию, бот напишет вам. Страницу можно закрыть.',
     phone_q: 'Нужен ваш номер телефона', phone_why: 'По нему водитель позвонит вам перед выездом. Telegram отправит его сам, вводить не нужно.',
     phone_send: 'Отправить номер', phone_lost: 'Номер не дошёл. Нажмите «Забронировать» ещё раз',
@@ -126,7 +126,7 @@ async function call(method, path, body, again = true) {
 const rpc = (name, args = {}) => call('POST', `/rest/v1/rpc/${name}`, args);
 
 async function loadMe() {
-  const [p, d] = await Promise.all([call('GET', '/rest/v1/profiles?select=name,phone,gender,lang'), call('GET', '/rest/v1/drivers?select=number')]);
+  const [p, d] = await Promise.all([call('GET', '/rest/v1/profiles?select=name,phone,gender,lang,bot_off'), call('GET', '/rest/v1/drivers?select=number')]);
   if (!p?.length) throw new Fail('auth');
   S.me = { ...p[0], number: d?.[0]?.number ?? null };
 }
@@ -134,6 +134,7 @@ async function loadMe() {
 async function refresh() {
   const side = S.rev;
   try {
+    if (S.me?.bot_off) await loadMe(); // открыл бота снова — предупреждение пропадёт
     const [trips, all, waits] = await Promise.all([rpc('list_trips', { p_reversed: side }), rpc('my_bookings'), rpc('wait_info')]);
     if (side !== S.rev) return; // пока грузили, направление поменяли
     S.trips = trips.map((d) => ({ ...d, reversed: side }));
@@ -242,19 +243,47 @@ const tripRow = (d) => h('button.card.row', { type: 'button', onclick: () => ope
     h('div.muted', null, `${d.driver_name} · ${d.car}, ${color(d.color)}${S.me?.number === d.driver_number ? ` · ${t('itsYou')}` : ''}`), seatIcons(d), trust(d)),
   h('div.price', null, h('b', null, sum(d.price)), h('small', null, t('perSeat'))));
 
+const stepper = (n, less, more) => h('div.step', null, h('button', { type: 'button', 'aria-label': '−', onclick: less }, '−'), h('b', null, String(n)), h('button', { type: 'button', 'aria-label': '+', onclick: more }, '+'));
+const genderSeats = (genders, pick) => h('div.chips', null, [...genders].map((g, i) => h(`button.who.${g}`, { type: 'button', onclick: () => pick(genders.slice(0, i) + (g === 'm' ? 'f' : 'm') + genders.slice(i + 1)) }, icon(g === 'm' ? 'man' : 'woman', 24), t(g === 'm' ? 'male' : 'female'))));
 function waitCard() {
-  const till = S.waits[S.rev]?.until, empty = !S.trips.length;
+  const w = S.waits[S.rev] ?? {}, till = w.until, empty = !S.trips.length;
   if (till && Date.parse(till) > Date.now()) return h('div.card', null,
     h('div.line', null, h('span.gold', null, icon('bell', 26)), h('b', null, `${t('waitOn')}: ${whenText(Date.parse(till))}`)),
+    h('b', null, w.max_price ? `${seats(w.seats)}, ${uz() ? `${sum(w.max_price)} soʻmgacha` : `до ${money(w.max_price)}`}` : seats(w.seats ?? 1)),
     h('p.muted', null, t('wait_why')), button('plain', t('waitStop'), work(async () => { await rpc('wait_stop', { p_reversed: S.rev }); await refresh(); })));
   return h('div.card', null, h('p', null, t(empty ? 'noTrips' : 'waitOther')), button(empty ? 'main' : 'plain', t('waitAsk'), work(startWait)));
 }
+// Обычной заявке хватает одного нажатия на время: одно место, любая цена.
+function askWait(times) {
+  document.querySelector('.toast')?.remove();
+  return new Promise((done) => {
+    let genders = S.me?.gender ?? 'm', max = null;
+    const close = (v) => { unlayer(cancel); shade.remove(); done(v); };
+    const cancel = () => close(null);
+    const sheet = h('div.sheet', { role: 'dialog', 'aria-label': t('waitTitle') });
+    const shade = h('div.shade', { onclick: (e) => { if (e.target === shade) cancel(); } }, sheet);
+    const draw = (patch) => {
+      patch?.();
+      const n = genders.length;
+      sheet.replaceChildren(...[h('h2', null, t('waitTitle')),
+        h('div.line', null, h('b.grow', null, t('howManySeats')), stepper(n, () => n > 1 && draw(() => { genders = genders.slice(0, -1); }), () => n < 7 && draw(() => { genders += genders[n - 1]; }))),
+        n > 1 && genderSeats(genders, (g) => draw(() => { genders = g; })),
+        h('b', null, t('waitPrice')),
+        h('div.chips', null, [null, 20000, 25000, 30000, 40000].map((p) => h('button.chip', { type: 'button', 'aria-pressed': String(p === max), onclick: () => draw(() => { max = p; }) },
+          p ? (uz() ? `${sum(p)} gacha` : `до ${sum(p)}`) : t('anyPrice')))),
+        h('b', null, t('waitTill')),
+        ...times.map((v) => button('plain', whenText(v), () => close({ till: v, genders, max })))].filter(Boolean));
+    };
+    draw(); document.body.append(shade); layer(cancel);
+  });
+}
 async function startWait() {
   const now = Date.now(), three = now + 3 * 3600e3, end = (dayOf(now) + 1) * DAY - TZ - MIN;
-  const till = await ask(t('waitTill'), '', [now + 3600e3, three, three < end ? end : end + 12 * 3600e3 + MIN].map((v) => ({ label: whenText(v), value: v })));
-  if (!till) return;
+  const w = await askWait([now + 3600e3, three, three < end ? end : end + 12 * 3600e3 + MIN]);
+  if (!w) return;
   await canWrite();
-  await rpc('wait_set', { p_reversed: S.rev, p_until: new Date(till).toISOString() });
+  await rpc('wait_set', { p_reversed: S.rev, p_until: new Date(w.till).toISOString(), p_seats: w.genders.length, p_max_price: w.max,
+    p_genders: w.genders.length > 1 || S.me.gender ? w.genders : null });
   buzz('success');
   await refresh();
 }
@@ -267,6 +296,7 @@ function listView() {
       search ? h('button.route', { type: 'button', onclick: swapSide, title: t('swap') }, h('b', null, route(S.rev)), h('span.round', null, icon('swap'))) : h('h1.grow', null, t('myBooking')),
       h('button.lang', { type: 'button', onclick: swapLang }, t('other_lang'))),
     S.error && h('div.card.warn', { role: 'alert' }, h('p', null, S.error), button('plain', t('retry'), work(() => begin()))),
+    S.me?.bot_off && h('div.card.warn', { role: 'alert' }, h('p', null, t('botOff')), button('plain', t('botOffOpen'), () => openChat(`https://t.me/${BOT}?start=on`))),
     S.mine.map(bookedCard),
     S.mine.length > 0 && !S.more && button('link', t('findMore'), () => { S.more = true; paint(); }),
     search && !S.error && sideNote(),
@@ -338,11 +368,9 @@ function tripView() {
       : h('div.card.line', null, icon('place', 22), h('div', null, h('b', null, `${t('boardAt')}: ${stop(d.reversed)}`), d.reversed && h('small.muted', null, t('homeOff')))),
     D.home && [field('address', t('homeAddress'), { autocomplete: 'street-address' }), homeCard()],
     h('div.card.tight', null,
-      h('div.line', null, h('b.grow', null, t('howManySeats')), h('div.step', null,
-        h('button', { type: 'button', 'aria-label': '−', onclick: () => n > 1 && set({ genders: D.genders.slice(0, -1) }) }, '−'), h('b', null, String(n)),
-        h('button', { type: 'button', 'aria-label': '+', onclick: () => n < d.free && set({ genders: D.genders + D.genders[n - 1] }) }, '+'))),
+      h('div.line', null, h('b.grow', null, t('howManySeats')), stepper(n, () => n > 1 && set({ genders: D.genders.slice(0, -1) }), () => n < d.free && set({ genders: D.genders + D.genders[n - 1] }))),
       (n > 1 || D.other) && [h('hr'), h('b', null, t('whoSeats')), h('small.muted', null, t('whoSeatsWhy')),
-        h('div.chips', null, [...D.genders].map((g, i) => h(`button.who.${g}`, { type: 'button', onclick: () => set({ genders: D.genders.slice(0, i) + (g === 'm' ? 'f' : 'm') + D.genders.slice(i + 1) }) }, icon(g === 'm' ? 'man' : 'woman', 24), t(g === 'm' ? 'male' : 'female'))))]),
+        genderSeats(D.genders, (genders) => set({ genders }))]),
     h('div.chips', null, chip('bag', 'bag', t('bag')), chip('other', 'other', t('other'))),
     D.bag && h('small.muted', null, t('bagWhy')),
     D.other && h('div.card', null, h('small.muted', null, t('otherWhy')), field('name', t('otherName'), { autocomplete: 'off' }), field('phone', t('otherPhone'), { type: 'tel', inputMode: 'tel', placeholder: '90 123 45 67', autocomplete: 'off' })),
@@ -370,7 +398,7 @@ function homeCard() {
   else {
     const per = money(S.conf.home_per_km);
     title += `: +${money(homeExtra())}`;
-    text = uz() ? `Sizdan «Staraya»gacha ${kmText(km)}. 1 km gacha — ${per}, keyingi har bir km uchun yana ${per}.` : `От вас до «Старой» ${kmText(km)}. До 1 км — ${per}, за каждый следующий км ещё ${per}.`;
+    text = uz() ? `Sizdan «Staraya»gacha ${kmText(km)}. 1 km gacha — ${per}, keyingi har bir km uchun yana ${per}. Hozir turgan joyingizdan hisobladik.` : `От вас до «Старой» ${kmText(km)}. До 1 км — ${per}, за каждый следующий км ещё ${per}. Считаем от места, где вы сейчас.`;
   }
   return h('div.card', null, h('b', null, title), h('p.muted', null, text), g.state === 'wait' ? h('div.progress') : h('button.small', { type: 'button', onclick: () => measure(true) }, icon('target', 18), t('recount')));
 }
@@ -452,6 +480,12 @@ async function book(swap) {
   }
   if (D.other && !D.name.trim()) return need('name', t('needName'));
   if (D.other && D.phone.replace(/\D/g, '').length < 9) return need('phone', errText('bad_phone'));
+  // Едет другой или выезд нескоро: телефон может быть не там, откуда забирать.
+  if (D.home && (D.other || at(d) > Date.now() + 120 * MIN)) {
+    const here = await ask(t('homeHereQ'), t('homeHereWhy'), [{ label: t('homeHereYes'), value: true, main: true }, { label: t('homeHereNo'), value: false }]);
+    if (here == null) return;
+    if (!here) { set({ home: false }); return toast(t('homeHereStop')); }
+  }
   if (!S.me.gender) {
     const g = await ask(t('genderQ'), t('genderWhy'), [{ label: t('male'), value: 'm', icon: 'man' }, { label: t('female'), value: 'f', icon: 'woman' }]);
     if (!g) return;
@@ -486,7 +520,7 @@ async function book(swap) {
 let shown = '', busy = false;
 function paint(force = true) {
   if (S.draft && !force) return; // пока человек выбирает, экран под рукой не меняем
-  const key = S.draft ? '' : JSON.stringify([S.trips, S.mine, S.waits, S.error, S.lang, S.rev, S.side, S.more, Math.floor(Date.now() / MIN)]);
+  const key = S.draft ? '' : JSON.stringify([S.trips, S.mine, S.waits, S.error, S.lang, S.rev, S.side, S.more, S.me?.bot_off, Math.floor(Date.now() / MIN)]);
   if (!force && key === shown) return;
   shown = key;
   app.replaceChildren(...(S.draft ? tripView() : listView()).flat(Infinity).filter(Boolean));
